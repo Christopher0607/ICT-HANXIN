@@ -403,6 +403,7 @@ uv run python scripts/simulator_inputs.py
 | `scripts/monthly_update.py` | 每月 1 號自動跑：抓資料 → 合併 → 追加前瞻記錄 → 跑測試。**不需要任何模型** |
 | `scripts/monthly_summary.py` | 選用的月度講評。Claude 優先，額度用完換 DeepSeek，兩個都沒有就只印數字。**碰不到任何數字** |
 | `scripts/coin_flip.py` | 同樣的交易、同樣的規則、**方向隨機**。判斷有沒有優勢的正確基準 |
+| `scripts/compare_firms.py` | 其他 prop firm 值不值得換。結論和理由在 `docs/FIRM_COMPARISON.md` |
 
 **先讀 `bridge/README.md` 最上面那段**：Topstep 在 funded 帳戶禁止 API 自動交易、
 也禁用 VPS，付錢之前要跟客服拿書面確認。
