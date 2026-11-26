@@ -29,6 +29,13 @@ def seq(pnls, contracts=1):
     })
 
 
+def seq_mae(pnls, maes, contracts=1):
+    """``seq`` plus the worst open loss of each trade, in dollars."""
+    frame = seq(pnls, contracts)
+    frame["mae_usd"] = [float(m) for m in maes]
+    return frame
+
+
 def test_a_clean_pass_buys_one_account_and_pays_activation_once():
     out = recycle(seq([1000.0] * 3))
     assert out["accounts_bought"] == 1
@@ -260,3 +267,70 @@ def test_the_guard_can_be_on_for_one_phase_only():
                   rules=rules, risk_usd=900.0)
     assert out["retired_combine"] == 0        # the evaluation ran unguarded
     assert out["retired_funded"] == 1
+
+
+# --- the loss limit is checked while the trade is open --------------------
+#
+# Topstep counts realized and unrealized P&L together and liquidates on
+# contact, so a trade that digs through the floor and then recovers still
+# closes the account. Judging on the closed result alone keeps accounts alive
+# in the model that are dead at the broker, which flatters every figure
+# downstream. The pairs below are the same sequence read both ways.
+
+#: Balance -1,500 with the floor at -2,000, then a trade that dips $600 more
+#: before recovering. Closed: survives. Open: liquidated $100 past the floor.
+DIPS_THROUGH = ([-1500.0, 500.0], [0.0, 600.0])
+
+
+def test_a_trade_that_dips_through_the_floor_closes_the_account():
+    out = recycle(seq_mae(*DIPS_THROUGH))
+    assert out["combine_busts"] == 1
+
+
+def test_the_same_trades_survive_when_only_the_close_is_judged():
+    """realtime_mll=False is what reproduces every figure before 2026-11-26."""
+    out = recycle(seq_mae(*DIPS_THROUGH), XFARules(realtime_mll=False))
+    assert out["combine_busts"] == 0
+
+
+def test_a_dip_through_the_floor_beats_a_pass_on_the_same_trade():
+    """The account was closed before the trade got to its target."""
+    trades = seq_mae([-1500.0, 4600.0], [0.0, 600.0])
+    assert recycle(trades)["funded_earned"] == 0
+    assert recycle(trades)["combine_busts"] == 1
+    # Closed-only, the same trade clears the $3,000 target and passes.
+    assert recycle(trades, XFARules(realtime_mll=False))["funded_earned"] == 1
+
+
+def test_a_dip_that_stops_short_of_the_floor_is_not_a_breach():
+    """One dollar of room is still room; the boundary has to be exact."""
+    assert recycle(seq_mae([-1500.0, 500.0], [0.0, 499.0]))["combine_busts"] == 0
+    assert recycle(seq_mae([-1500.0, 500.0], [0.0, 500.0]))["combine_busts"] == 1
+
+
+def test_trades_without_the_column_are_judged_on_the_close():
+    """The information is not there, so the model cannot pretend otherwise."""
+    assert recycle(seq([-1500.0, 500.0]))["combine_busts"] == 0
+
+
+def test_the_funded_floor_is_checked_the_same_way():
+    """Pass, then dip through the funded floor on a trade that closes green."""
+    trades = seq_mae([3000.0, -1500.0, 400.0], [0.0, 0.0, 600.0])
+    assert recycle(trades)["funded_busts"] == 1
+    assert recycle(trades, XFARules(realtime_mll=False))["funded_busts"] == 0
+
+
+def test_the_dip_scales_with_the_contract_ceiling():
+    """A capped position dips proportionally less, because it is smaller.
+
+    The evaluation ceiling is 50 micros, so a 100-lot trade is halved -- and
+    its open loss has to be halved with it, or the model liquidates accounts
+    for a dip they never took.
+    """
+    # The P&L is halved by the same ceiling, so -3,000 is what puts the
+    # balance at -1,500 here. Getting this wrong is what the test is for.
+    trades = seq_mae([-3000.0, 1000.0], [0.0, 1000.0], contracts=100)
+    # The dip halves to 500 too, which lands exactly on the floor.
+    assert recycle(trades)["combine_busts"] == 1
+    trades = seq_mae([-3000.0, 1000.0], [0.0, 998.0], contracts=100)
+    assert recycle(trades)["combine_busts"] == 0

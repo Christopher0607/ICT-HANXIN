@@ -357,3 +357,65 @@ def test_the_second_leg_is_off_unless_asked_for():
 def test_rejects_an_invalid_scale_out_fraction():
     with pytest.raises(ValueError, match="scale_out_fraction"):
         BacktestConfig(scale_out_fraction=1.0)
+
+
+# --- open P&L while the trade is on ---------------------------------------
+#
+# A prop firm's loss limit is checked against realized AND unrealized P&L, so
+# what a trade did on the way to its result decides whether the account was
+# still open to collect it. These assert the excursion, not the outcome.
+
+def test_a_winner_that_dipped_first_records_the_dip():
+    """The case the whole column exists for: it closes green, it went red."""
+    bars = _bars([(100, 100.5, 100, 100),      # fill at 100
+                  (100, 100.5, 97.0, 98),      # 3 points against, still open
+                  (98, 110.5, 98, 110)])       # target
+    t = simulate(_order(expires_at=TS[0], time_exit_ts=TS[2]), bars)
+    assert t.exit_reason[0].startswith("target")
+    assert t.net_pnl[0] > 0
+    # 3 points x 1 contract. $2 a point on MNQ at the default tick value.
+    assert t.mae_usd[0] == pytest.approx(3.0 / TICK_SIZE * 0.5 * t.contracts[0])
+    assert t.mae_usd[0] > 0
+
+
+def test_a_stop_out_does_not_count_what_the_bar_did_after_the_stop_filled():
+    """The position was flat for the rest of that bar, so it is not its loss."""
+    bars = _bars([(100, 100.5, 100, 100),
+                  (99, 99, 80.0, 81)])         # stops at 95, then falls to 80
+    t = simulate(_order(expires_at=TS[0], time_exit_ts=TS[1]), bars)
+    assert t.exit_reason[0].startswith("stop")
+    # The realised loss, one tick of slippage included -- not the run to 80.
+    realised = (100.0 - float(t.exit_price[0]))
+    assert t.mae_usd[0] == pytest.approx(realised / TICK_SIZE * 0.5 * t.contracts[0])
+    assert t.mae_usd[0] < 20.0 / TICK_SIZE * 0.5 * t.contracts[0]
+
+
+def test_a_target_hit_does_not_count_the_bar_run_past_the_target():
+    bars = _bars([(100, 100.5, 100, 100),
+                  (100, 130.0, 100, 129)])     # target 110, bar runs to 130
+    t = simulate(_order(expires_at=TS[0], time_exit_ts=TS[1]), bars)
+    assert t.exit_reason[0].startswith("target")
+    assert t.mfe_usd[0] == pytest.approx(10.0 / TICK_SIZE * 0.5 * t.contracts[0])
+
+
+def test_the_excursion_is_never_negative():
+    """A trade that only ever went one way still reports 0, not a sign flip."""
+    bars = _bars([(100, 100.5, 100, 100), (100, 110.5, 100, 110)])
+    t = simulate(_order(expires_at=TS[0], time_exit_ts=TS[1]), bars)
+    assert t.mae_usd[0] >= 0.0 and t.mfe_usd[0] >= 0.0
+
+
+def test_a_short_mirrors_the_excursion():
+    bars = _bars([(100, 100, 99.5, 100),
+                  (100, 103.0, 100, 101),      # 3 points against a short
+                  (101, 101, 89.5, 90)])       # target
+    t = simulate(_order(direction=-1, stop_price=105.0, target_price=90.0,
+                        expires_at=TS[0], time_exit_ts=TS[2]), bars)
+    assert t.exit_reason[0].startswith("target")
+    assert t.mae_usd[0] == pytest.approx(3.0 / TICK_SIZE * 0.5 * t.contracts[0])
+
+
+def test_an_unfilled_order_reports_no_excursion():
+    t = simulate(_order(entry_price=50.0), RISING)
+    assert not bool(t.filled[0])
+    assert t.mae_usd[0] == 0.0 and t.mfe_usd[0] == 0.0

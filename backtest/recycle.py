@@ -84,6 +84,19 @@ class XFARules:
     #: at $0 permanently" for a 50K.
     mll_locks_at: float = 2000.0
 
+    #: The loss limit is enforced on OPEN P&L in real time: Topstep counts
+    #: realized and unrealized together and liquidates on contact
+    #: (help.topstep.com 8284204, read 2026-11-26). A trade whose worst open
+    #: loss reaches the floor closes the account even when it would have closed
+    #: in profit, so judging on the closed result alone keeps accounts alive
+    #: here that are dead at the broker.
+    #:
+    #: Needs ``mae_usd`` from backtest.engine; a trade frame without that column
+    #: is judged on closed P&L whatever this says, because the information to do
+    #: better is not there. False reproduces every figure computed before
+    #: 2026-11-26, which is what the comparison in the tests is for.
+    realtime_mll: bool = True
+
     #: A winning day needs this much net profit to count toward a payout.
     winning_day_min: float = 150.0
     #: Winning days needed per payout. They need not be consecutive, and the
@@ -231,6 +244,10 @@ def recycle(trades: pd.DataFrame, rules: XFARules = XFARules(),
     funded_since = None
     timeline: list[dict] = []
 
+    has_mae = "mae_usd" in trades.columns
+    maes = trades["mae_usd"].to_numpy() if has_mae else np.zeros(len(trades))
+    realtime = rules.realtime_mll and has_mae
+
     for at, (pnl, contracts, exit_ts) in enumerate(
             zip(trades["net_pnl"], trades["contracts"], trades["exit_ts"])):
         # The backtest sizes on risk alone; neither ceiling exists there.
@@ -260,8 +277,24 @@ def recycle(trades: pd.DataFrame, rules: XFARules = XFARules(),
                 mark(exit_ts, "retired", at)
                 continue
 
+        # Where the floor sits BEFORE this trade moves the balance, and how far
+        # the trade dipped below the balance while it was open. The two
+        # together decide whether the broker would have closed the account
+        # mid-trade, which no closed result can show.
+        floor_now = (account.floor(rules.funded_loss_limit, rules.mll_locks_at)
+                     if funded else account.floor(rules.loss_limit, None))
+        open_low = account.balance - float(maes[at]) * scale * (
+            funded_scale if funded else 1.0)
+        breached_open = realtime and open_low <= floor_now
+
         account.balance += day
         account.peak = max(account.peak, account.balance)
+        if breached_open:
+            # Liquidated at the floor while the trade was still on, so the
+            # trade's own result never happened. Clamping here rather than
+            # branching keeps the one bust path below as the only way an
+            # account dies, including when the trade would have passed.
+            account.balance = min(account.balance, floor_now)
 
         if not funded:
             if account.balance >= rules.profit_target:
