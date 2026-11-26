@@ -35,7 +35,14 @@ from reportkit import bar_chart, esc, line_chart, money, page, t, tile
 from strategies.ltf_sweep import generate_orders
 
 OUT = pathlib.Path("docs/recycling_report.html")
-RULES = XFARules()
+
+#: The No-Activation path, which is the one being bought -- see the cost
+#: section of docs/GO_LIVE.md. XFARules' own defaults record Topstep's Standard
+#: pricing, which is a fact about Topstep rather than a decision; the decision
+#: is made here, where a reader can see which plan every figure below is for.
+#: Priced the way the account is actually paid for, a dead account costs the
+#: $85 reset rather than $49, and a pass costs no activation fee at all.
+RULES = XFARules(monthly=85.0, reset=85.0, activation=0.0)
 
 #: The ladder the question asked for. The two-stage row is the plan in
 #: docs/GO_LIVE.md: $900 evaluations, $250 once funded.

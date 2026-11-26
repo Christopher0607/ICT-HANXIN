@@ -171,7 +171,7 @@ uv run python -c "import os; print({k: v for k, v in os.environ.items() if k.sta
 
 | # | 做什麼 | 花費 |
 |---|---|---|
-| B1 | 買 Combine（**Standard**）+ **API Access**（代碼 `topstep`），拿金鑰 | ~$64/月 |
+| B1 | 買 Combine（**No-Activation Fee**）+ **API Access**（代碼 `topstep`），拿金鑰 | **~$99.50/月** |
 | B2 | Dashboard → Accounts → Add-ons → 啟用 **Practice Account** | 0 |
 | B3 | 三個憑證設進**使用者環境變數** | 0 |
 | B4 | `--preflight --offline` | 0 |
