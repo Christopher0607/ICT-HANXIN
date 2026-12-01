@@ -1,6 +1,5 @@
-monthly update 2026-11-26
+monthly update 2026-12-01
 
-[ok ] fetch 2026-10-25 -> 2026-11-26
 [ok ] ingest
 [ok ] forward log
 [ok ] tests
@@ -9,9 +8,8 @@ forward log: 42 trades, 2026-08-31 -> 2026-11-25
 net $+3,778.99 at the risk the log was started with
 
 --- forward log ---
-log has 28 trades through 2026-10-28
-scoring 2026-10-29 -> 2026-11-25 (22 trading days) ...
-  14 new filled trades
+log has 42 trades through 2026-11-25
+no bars after 2026-11-26; nothing to add. Fetch newer data to extend the log.
 
 ======================================================================
 FORWARD LOG

@@ -8,34 +8,33 @@ _No commentary this month (Claude: no key, DeepSeek: no key). The numbers below 
 the whole report._
 
 ```
-monthly update 2026-11-26
+monthly update 2026-12-01
 
 [ok ] ingest
 [ok ] forward log
 [ok ] tests
 
-forward log: 28 trades, 2026-08-31 -> 2026-10-28
-net $+507.97 at the risk the log was started with
+forward log: 42 trades, 2026-08-31 -> 2026-11-25
+net $+3,778.99 at the risk the log was started with
 
 --- forward log ---
-log has 28 trades through 2026-10-28
-no bars after 2026-10-29; nothing to add. Fetch newer data to extend the log.
+log has 42 trades through 2026-11-25
+no bars after 2026-11-26; nothing to add. Fetch newer data to extend the log.
 
 ======================================================================
 FORWARD LOG
 ======================================================================
-  2026-08-31 -> 2026-10-28   28 trading days, 28 trades
-  net P&L              $+507.97
-  mean per trade       $+18.14
-  win rate             53.6%
+  2026-08-31 -> 2026-11-25   42 trading days, 42 trades
+  net P&L              $+3,778.99
+  mean per trade       $+89.98
+  win rate             61.9%
 
   out-of-sample baseline   $+38.71/trade  (sd $462, 546 trades)
-  expected over 28 trades  $+1,083.91
+  expected over 42 trades  $+1,625.87
 
-  NOT ENOUGH DATA. 28 trades cannot separate a real change from noise.
-  One standard error is still $87 per trade ($2,446 over the log).
+  z vs baseline        +0.72   -> consistent with the baseline
 
-  5-day windows in the log: median $-408, 42% positive
+  5-day windows in the log: median $+403, 58% positive
 
-wrote docs/forward_log.csv (28 trades)
+wrote docs/forward_log.csv (42 trades)
 ```
